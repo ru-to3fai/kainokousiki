@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>解の公式（Step1→Step2）</title>
+  <style>
+    :root{
+      --fg:#111; --muted:#6a6a6a; --ok:#147a2e; --bad:#c51f1a;
+      --bg:#f6f7fb; --card:#fff; --line:#d9d9d9; --dash:#b7b7b7; --accent:#2b6de8;
+    }
+    body{ margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans JP",sans-serif; background:var(--bg); color:var(--fg); }
+    .wrap{ max-width:980px; margin:10px auto; padding:10px; }
+    .panel{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; box-shadow:0 6px 18px rgba(0,0,0,.05); }
+    .topbar{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    h1{ font-size:16px; margin:0; }
+    .badge{ padding:6px 10px; border-radius:999px; border:1px solid var(--line); background:#fafafa; font-size:12px; font-weight:900; }
+
+    .boardWrap{ border:2px dashed var(--dash); border-radius:18px; padding:12px; background:#fff; }
+
+    .eq{ display:flex; gap:10px; flex-wrap:wrap; align-items:baseline; justify-content:center; margin:6px 0 12px; }
+    .eq .label{ font-weight:1000; color:rgba(0,0,0,.6); font-size:12px; letter-spacing:.06em; }
+    .eq .expr{
+      font-weight:1000; font-size:22px; padding:10px 12px;
+      border:2px solid #c9d4ff; background:#f3f5ff; border-radius:14px;
+      width:min(900px,100%); text-align:center; box-sizing:border-box;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stack{ display:flex; flex-direction:column; gap:12px; }
+    .card{ border:1px solid var(--line); border-radius:14px; background:#fafafa; padding:10px; box-sizing:border-box; }
+    .cardTitle{ font-size:12px; font-weight:1000; color:rgba(0,0,0,.6); margin-bottom:8px; letter-spacing:.06em; }
+    .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .mono{ font-variant-numeric: tabular-nums; }
+
+    .in{
+      flex:1; min-width:90px; padding:12px 10px;
+      border:2px solid #888; border-radius:14px;
+      font-size:16px; text-align:center; outline:none; background:#fff; box-sizing:border-box;
+    }
+    .in:focus{ border-color:var(--accent); }
+    .in::placeholder{ color:rgba(0,0,0,.28); font-weight:1000; letter-spacing:.08em; }
+
+    .pill{
+      padding:7px 10px; border-radius:999px; border:2px solid #bbb; background:#fff;
+      font-weight:1000; font-size:13px; color:var(--muted);
+      min-width:160px; text-align:center; box-sizing:border-box;
+    }
+    .pill.ok{ border-color: rgba(20,122,46,.35); background: rgba(20,122,46,.08); color: var(--ok); }
+    .pill.bad{ border-color: rgba(197,31,26,.35); background: rgba(197,31,26,.08); color: var(--bad); }
+
+    .hint{
+      border:2px solid #ddd; background:#fff; border-radius:14px; padding:10px;
+      font-weight:900; color:rgba(0,0,0,.68); line-height:1.65; font-size:13px;
+    }
+    .hint b{ color:#111; }
+
+    .lock{ opacity:.45; filter: grayscale(.15); pointer-events:none; user-select:none; }
+
+    /* 分数：分子の幅に合わせて線が伸びる */
+    .formulaWrap{ display:flex; align-items:center; justify-content:center; padding:8px 0; }
+    .formula{
+      font-size:22px; font-weight:1000; line-height:1.25;
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;
+      font-variant-numeric: tabular-nums;
+    }
+    .frac{
+      display:inline-grid;
+      grid-template-rows:auto auto;
+      align-items:center;
+      justify-items:stretch;
+      width:max-content;
+    }
+    .num{ padding:0 6px 6px; text-align:center; width:100%; }
+    .den{
+      border-top:3px solid rgba(0,0,0,.75);
+      padding:6px 6px 0;
+      text-align:center;
+      width:100%;
+    }
+    .sqrt{ display:inline-flex; align-items:flex-start; gap:6px; white-space:nowrap; }
+    .sqrtSign{ font-size:26px; transform: translateY(-1px); }
+    .radicand{
+      border-top:3px solid rgba(0,0,0,.75);
+      padding-top:4px;
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      justify-content:center;
+      min-width:210px;
+    }
+
+    /* 式中入力 */
+    .blkIn{
+      width:88px;
+      padding:6px 8px;
+      border:2px solid #888;
+      border-radius:12px;
+      background:#fff;
+      font-size:16px;
+      font-weight:1000;
+      text-align:center;
+      outline:none;
+      box-sizing:border-box;
+    }
+    .blkIn:focus{ border-color:var(--accent); }
+    .blkIn.small{ width:78px; }
+    .blkIn.wide{ width:120px; }
+    .blkIn.ok{ border-color: rgba(20,122,46,.75); background: rgba(20,122,46,.06); }
+    .blkIn.bad{ border-color: rgba(197,31,26,.75); background: rgba(197,31,26,.06); }
+
+    .equalsLine{
+      display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;
+      margin-top:6px; padding:10px; border:2px solid #ddd; background:#fff; border-radius:14px;
+    }
+    .eqSep{ font-weight:1000; font-size:22px; opacity:.7; }
+
+    .fieldRow{
+      display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center;
+      margin-top:10px;
+    }
+
+    .actions{ margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center; }
+    button{ padding:9px 12px; border-radius:12px; border:1px solid var(--line); background:#fff; cursor:pointer; font-weight:1000; font-size:14px; }
+    button.primary{ background: var(--accent); color:#fff; border-color: var(--accent); }
+    button:disabled{ opacity:.5; cursor:not-allowed; }
+    button:active{ transform: translateY(1px); }
+
+    /* 正解演出 */
+    .winOverlay{ position:fixed; inset:0; display:none; place-items:center; z-index:9999; pointer-events:none; background:rgba(0,0,0,.18); backdrop-filter: blur(2px); }
+    .winOverlay.show{ display:grid; }
+    .winInner{
+      position:relative; width:min(720px,92vw); border-radius:22px;
+      padding:26px 22px 18px; background:rgba(255,255,255,.92);
+      border:2px solid rgba(0,0,0,.15); box-shadow:0 20px 60px rgba(0,0,0,.25);
+      text-align:center; animation: winPop 1100ms ease-out forwards;
+      overflow:hidden; isolation:isolate;
+    }
+    .winText{ position:relative; z-index:2; font-weight:1000; font-size:clamp(34px,6vw,62px); letter-spacing:.03em; text-shadow:0 2px 0 rgba(0,0,0,.08); animation: winGlow 600ms ease-in-out infinite alternate; }
+    .winSub{ position:relative; z-index:2; margin-top:6px; font-weight:900; color:rgba(0,0,0,.55); font-size:14px; }
+    .winBurst{
+      position:absolute; inset:-26px; border-radius:26px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(43,109,232,.28) 0%, rgba(43,109,232,0) 55%),
+        conic-gradient(from 0deg,
+          rgba(255,255,255,0) 0 10%,
+          rgba(43,109,232,.25) 10% 15%,
+          rgba(255,255,255,0) 15% 25%,
+          rgba(43,109,232,.22) 25% 30%,
+          rgba(255,255,255,0) 30% 40%,
+          rgba(43,109,232,.18) 40% 45%,
+          rgba(255,255,255,0) 45% 100%);
+      filter: blur(1px); opacity:.9; animation: burstSpin 700ms linear infinite; z-index:1;
+    }
+    @keyframes burstSpin{ to{ transform: rotate(360deg); } }
+    @keyframes winPop{
+      0%{ transform: scale(.85); opacity:0; }
+      18%{ transform: scale(1.06); opacity:1; }
+      36%{ transform: scale(.98); }
+      55%{ transform: scale(1.00); }
+      100%{ transform: scale(1.00); opacity:0; }
+    }
+    @keyframes winGlow{
+      from{ filter: drop-shadow(0 0 0 rgba(43,109,232,0)); }
+      to{ filter: drop-shadow(0 0 14px rgba(43,109,232,.55)); }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="topbar">
+        <h1>解の公式（Step1→Step2）</h1>
+        <div class="badge">正解数：<span id="score">0</span></div>
+      </div>
+
+      <div class="boardWrap">
+        <div class="eq">
+          <div class="label">Step1 → Step2（穴埋めは1つずつ正解しないと進めない）</div>
+          <div class="expr" id="equation">x² + 3x − 2 = 0</div>
+        </div>
+
+        <div class="stack">
+          <!-- Step1 -->
+          <div class="card">
+            <div class="cardTitle">Step1：a,b,c を入力（係数0なし／bは奇数）</div>
+            <div class="row">
+              <input id="inA" class="in mono" placeholder="a" autocomplete="off" inputmode="numeric" />
+              <input id="inB" class="in mono" placeholder="b" autocomplete="off" inputmode="numeric" />
+              <input id="inC" class="in mono" placeholder="c" autocomplete="off" inputmode="numeric" />
+            </div>
+            <div style="height:8px"></div>
+            <div class="row">
+              <span id="judge1" class="pill">未判定</span>
+              <span id="unlock2" class="pill">Step2は未解放</span>
+            </div>
+          </div>
+
+          <!-- Step2 -->
+          <div class="card lock" id="step2Card">
+            <div class="cardTitle">Step2：順番に穴埋め（2a → −b → b² → −4ac → 2a → −b → b²−4ac）</div>
+
+            <div class="equalsLine">
+              <!-- 左式 -->
+              <div class="formula mono">
+                <span>x =</span>
+                <span class="frac">
+                  <span class="num">
+                    <input id="L_minusB" class="blkIn small mono" placeholder="−b" inputmode="numeric" autocomplete="off" />
+                    <span>±</span>
+                    <span class="sqrt">
+                      <span class="sqrtSign">√</span>
+                      <span class="radicand">
+                        <input id="L_b2" class="blkIn mono" placeholder="b²" inputmode="numeric" autocomplete="off" />
+                        <input id="L_m4ac" class="blkIn wide mono" placeholder="−4ac" inputmode="text" autocomplete="off" />
+                      </span>
+                    </span>
+                  </span>
+                  <span class="den">
+                    <input id="L_2a" class="blkIn small mono" placeholder="2a" inputmode="numeric" autocomplete="off" />
+                  </span>
+                </span>
+              </div>
+
+              <div class="eqSep">=</div>
+
+              <!-- 右式 -->
+              <div class="formula mono">
+                <span class="frac">
+                  <span class="num">
+                    <input id="R_minusB" class="blkIn small mono" placeholder="−b" inputmode="numeric" autocomplete="off" />
+                    <span>±</span>
+                    <span class="sqrt">
+                      <span class="sqrtSign">√</span>
+                      <span class="radicand" style="min-width:180px;">
+                        <input id="R_D" class="blkIn wide mono" placeholder="b²−4ac" inputmode="numeric" autocomplete="off" />
+                      </span>
+                    </span>
+                  </span>
+                  <span class="den">
+                    <input id="R_2a" class="blkIn small mono" placeholder="2a" inputmode="numeric" autocomplete="off" />
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <div class="fieldRow">
+              <span id="p2a" class="pill">① 2a</span>
+              <span id="pmb" class="pill">② −b</span>
+              <span id="pb2" class="pill">③ b²</span>
+              <span id="pm4" class="pill">④ −4ac（符号必須）</span>
+            </div>
+
+            <div class="fieldRow">
+              <span id="pR2a" class="pill">右① 2a</span>
+              <span id="pRmb" class="pill">右② −b</span>
+              <span id="pRD" class="pill">右③ D</span>
+            </div>
+
+            <div style="height:10px"></div>
+            <div class="hint">
+              D=b²−4ac は <b>2〜30</b>、かつ <b>square-free</b>（同じ素因数の二乗を含まない）だけ出題。<br/>
+              <b>−4ac は必ず + か − を先頭に付ける</b>（例：<b>+24</b>, <b>−24</b>）。
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="checkBtn">判定（最終）</button>
+          <button id="nextBtn" disabled>次の問題</button>
+          <button id="resetBtn">入力リセット</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="winOverlay" class="winOverlay" aria-hidden="true">
+    <div class="winInner">
+      <div class="winBurst"></div>
+      <div class="winText"><span id="winCount">0</span>問正解！</div>
+      <div class="winSub">いいね。</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function randInt(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+    function setPill(el, state, text){
+      el.classList.remove("ok","bad");
+      if (state === "ok") el.classList.add("ok");
+      if (state === "bad") el.classList.add("bad");
+      el.textContent = text;
+    }
+    function setInpState(inp, state){
+      inp.classList.remove("ok","bad");
+      if (state === "ok") inp.classList.add("ok");
+      if (state === "bad") inp.classList.add("bad");
+    }
+    function lock(el, on){ el.classList.toggle("lock", !!on); }
+
+    function parseIntSafe(s){
+      if (s == null) return null;
+      const t = String(s).trim().replace(/[−ー–]/g, "-");
+      if (t === "") return null;
+      if (!/^[-+]?\d+$/.test(t)) return NaN;
+      const n = Number(t);
+      return Number.isFinite(n) ? n : NaN;
+    }
+    // 符号必須（+ or - から始まる）
+    function parseSignedRequired(s){
+      if (s == null) return null;
+      const t = String(s).trim().replace(/[−ー–]/g, "-");
+      if (t === "") return null;
+      if (!/^[+-]\d+$/.test(t)) return NaN;
+      const n = Number(t);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function showEquation(a,b,c){
+      const aTxt = (a===1) ? "" : (a===-1 ? "−" : String(a));
+      const bSign = b>=0 ? "+" : "−";
+      const bAbs = Math.abs(b);
+      const bCoef = (bAbs===1) ? "" : String(bAbs);
+      const bTxt = ` ${bSign} ${bCoef}x`;
+
+      const cSign = c>=0 ? "+" : "−";
+      const cAbs = Math.abs(c);
+      const cTxt = ` ${cSign} ${cAbs}`;
+
+      $("equation").textContent = `${aTxt}x²${bTxt}${cTxt} = 0`.replace(/\s+/g," ").trim();
+    }
+
+    // square-free 判定（平方因子なし）
+    function isSquareFree(n){
+      if (!Number.isInteger(n) || n <= 0) return false;
+      for (let p=2; p*p<=n; p++){
+        if (n % (p*p) === 0) return false;
+      }
+      return true;
+    }
+
+    // 正解演出
+    let winTimer = null;
+    function showWinOverlay(count){
+      const o = $("winOverlay");
+      $("winCount").textContent = String(count);
+      o.classList.remove("show");
+      void o.offsetWidth;
+      o.classList.add("show");
+      if (winTimer) clearTimeout(winTimer);
+      winTimer = setTimeout(() => o.classList.remove("show"), 1100);
+    }
+
+    const ODDS = [-9,-7,-5,-3,-1,1,3,5,7,9];
+
+    let current = null;
+    let score = 0;
+    let solved = false;
+
+    // 入力順
+    const L_ORDER = ["L_2a","L_minusB","L_b2","L_m4ac"];
+    // ★右は 2a → -b → D（= b²-4ac）に変更
+    const R_ORDER = ["R_2a","R_minusB","R_D"];
+
+    const pillsL = {
+      L_2a: $("p2a"),
+      L_minusB: $("pmb"),
+      L_b2: $("pb2"),
+      L_m4ac: $("pm4"),
+    };
+    const pillsR = {
+      R_2a: $("pR2a"),
+      R_minusB: $("pRmb"),
+      R_D: $("pRD"),
+    };
+
+    function resetInputs(){
+      ["inA","inB","inC", ...L_ORDER, ...R_ORDER].forEach(id => $(id).value = "");
+
+      setPill($("judge1"), null, "未判定");
+      setPill($("unlock2"), null, "Step2は未解放");
+      $("nextBtn").disabled = true;
+
+      [...L_ORDER, ...R_ORDER].forEach(id => setInpState($(id), null));
+
+      // Step2最初は全部停止
+      L_ORDER.forEach(id => $(id).disabled = true);
+      R_ORDER.forEach(id => $(id).disabled = true);
+
+      setPill(pillsL.L_2a, null, "① 2a");
+      setPill(pillsL.L_minusB, null, "② −b");
+      setPill(pillsL.L_b2, null, "③ b²");
+      setPill(pillsL.L_m4ac, null, "④ −4ac（符号必須）");
+
+      setPill(pillsR.R_2a, null, "右① 2a");
+      setPill(pillsR.R_minusB, null, "右② −b");
+      setPill(pillsR.R_D, null, "右③ D");
+    }
+
+    function newProblem(){
+      let a,b,c,D;
+      while (true){
+        a = randInt(1,9);
+        b = ODDS[randInt(0,ODDS.length-1)];
+        c = randInt(-9,9);
+        if (c === 0) continue;
+
+        D = b*b - 4*a*c;
+        if (D < 0) continue;
+        // ★ Dは30以下（2〜30）
+        if (D < 2 || D > 30) continue;
+        // ★ square-free
+        if (!isSquareFree(D)) continue;
+
+        break;
+      }
+
+      current = {
+        a,b,c,
+        twoA: 2*a,
+        minusB: -b,
+        b2: b*b,
+        minus4ac: -4*a*c,
+        D
+      };
+
+      showEquation(a,b,c);
+      solved = false;
+
+      resetInputs();
+      lock($("step2Card"), true);
+    }
+
+    function judgeStep1(){
+      const a = parseIntSafe($("inA").value);
+      const b = parseIntSafe($("inB").value);
+      const c = parseIntSafe($("inC").value);
+
+      if ([a,b,c].some(v => v !== null && Number.isNaN(v))){
+        setPill($("judge1"), "bad", "整数で入力");
+        setPill($("unlock2"), null, "Step2は未解放");
+        lock($("step2Card"), true);
+        L_ORDER.forEach(id => $(id).disabled = true);
+        R_ORDER.forEach(id => $(id).disabled = true);
+        return false;
+      }
+      if ([a,b,c].some(v => v == null)){
+        setPill($("judge1"), null, "未判定");
+        setPill($("unlock2"), null, "Step2は未解放");
+        lock($("step2Card"), true);
+        L_ORDER.forEach(id => $(id).disabled = true);
+        R_ORDER.forEach(id => $(id).disabled = true);
+        return false;
+      }
+
+      const ok = (a===current.a && b===current.b && c===current.c);
+      if (ok){
+        setPill($("judge1"), "ok", "Step1 OK");
+        setPill($("unlock2"), "ok", "Step2が解放された");
+        lock($("step2Card"), false);
+
+        // Step2は「2a」からのみ
+        L_ORDER.forEach(id => $(id).disabled = true);
+        $(L_ORDER[0]).disabled = false;
+        $(L_ORDER[0]).focus();
+
+        // 右はまだ禁止
+        R_ORDER.forEach(id => $(id).disabled = true);
+
+        updateLeftPipeline();
+        return true;
+      } else {
+        setPill($("judge1"), "bad", "どこか違う");
+        setPill($("unlock2"), null, "Step2は未解放");
+        lock($("step2Card"), true);
+        L_ORDER.forEach(id => $(id).disabled = true);
+        R_ORDER.forEach(id => $(id).disabled = true);
+        return false;
+      }
+    }
+
+    function clearAndDisable(ids){
+      ids.forEach(id => {
+        $(id).value = "";
+        $(id).disabled = true;
+        setInpState($(id), null);
+      });
+    }
+
+    function expectedOf(id){
+      if (id === "L_2a" || id === "R_2a") return current.twoA;
+      if (id === "L_minusB" || id === "R_minusB") return current.minusB;
+      if (id === "L_b2") return current.b2;
+      if (id === "L_m4ac") return current.minus4ac;
+      if (id === "R_D") return current.D;
+      return null;
+    }
+
+    function validateOne(id){
+      const el = $(id);
+      const v = (id === "L_m4ac") ? parseSignedRequired(el.value) : parseIntSafe(el.value);
+
+      if (v == null){
+        setInpState(el, null);
+        return {state:"empty"};
+      }
+      if (Number.isNaN(v)){
+        setInpState(el, "bad");
+        return {state:"bad"};
+      }
+
+      const exp = expectedOf(id);
+      const ok = (v === exp);
+      setInpState(el, ok ? "ok" : "bad");
+      return {state: ok ? "ok" : "bad"};
+    }
+
+    function labelLeft(id){
+      if (id==="L_2a") return "① 2a";
+      if (id==="L_minusB") return "② −b";
+      if (id==="L_b2") return "③ b²";
+      return "④ −4ac（符号必須）";
+    }
+    function labelRight(id){
+      if (id==="R_2a") return "右① 2a";
+      if (id==="R_minusB") return "右② −b";
+      return "右③ D";
+    }
+
+    function updateLeftPipeline(){
+      if ($("step2Card").classList.contains("lock")) return false;
+
+      let canProceed = true;
+
+      for (let i=0; i<L_ORDER.length; i++){
+        const id = L_ORDER[i];
+        const pill = pillsL[id];
+
+        if (!canProceed){
+          clearAndDisable(L_ORDER.slice(i));
+          setPill(pill, null, labelLeft(id) + "（待機）");
+          for (let j=i+1; j<L_ORDER.length; j++){
+            setPill(pillsL[L_ORDER[j]], null, labelLeft(L_ORDER[j]) + "（待機）");
+          }
+          clearAndDisable(R_ORDER);
+          setPill(pillsR.R_2a, null, "右① 2a（待機）");
+          setPill(pillsR.R_minusB, null, "右② −b（待機）");
+          setPill(pillsR.R_D, null, "右③ D（待機）");
+          $("nextBtn").disabled = true;
+          return false;
+        }
+
+        $(id).disabled = false;
+
+        const res = validateOne(id);
+        if (res.state === "empty"){
+          setPill(pill, null, labelLeft(id));
+          clearAndDisable(L_ORDER.slice(i+1));
+          for (let j=i+1; j<L_ORDER.length; j++){
+            setPill(pillsL[L_ORDER[j]], null, labelLeft(L_ORDER[j]) + "（待機）");
+          }
+          clearAndDisable(R_ORDER);
+          setPill(pillsR.R_2a, null, "右① 2a（待機）");
+          setPill(pillsR.R_minusB, null, "右② −b（待機）");
+          setPill(pillsR.R_D, null, "右③ D（待機）");
+          $("nextBtn").disabled = true;
+          return false;
+        }
+        if (res.state === "bad"){
+          setPill(pill, "bad", labelLeft(id) + " ×");
+          clearAndDisable(L_ORDER.slice(i+1));
+          for (let j=i+1; j<L_ORDER.length; j++){
+            setPill(pillsL[L_ORDER[j]], null, labelLeft(L_ORDER[j]) + "（待機）");
+          }
+          clearAndDisable(R_ORDER);
+          setPill(pillsR.R_2a, null, "右① 2a（待機）");
+          setPill(pillsR.R_minusB, null, "右② −b（待機）");
+          setPill(pillsR.R_D, null, "右③ D（待機）");
+          $("nextBtn").disabled = true;
+          return false;
+        }
+
+        setPill(pill, "ok", labelLeft(id) + " ○");
+        if (i+1 < L_ORDER.length){
+          $(L_ORDER[i+1]).disabled = false;
+        }
+      }
+
+      // 左が全部OK → 右を 2a から解放
+      R_ORDER.forEach(id => $(id).disabled = true);
+      $(R_ORDER[0]).disabled = false;
+
+      setPill(pillsR.R_2a, null, "右① 2a");
+      setPill(pillsR.R_minusB, null, "右② −b（待機）");
+      setPill(pillsR.R_D, null, "右③ D（待機）");
+
+      updateRightPipeline();
+      return true;
+    }
+
+    function updateRightPipeline(){
+      const leftAllOk = L_ORDER.every(id => validateOne(id).state === "ok");
+      if (!leftAllOk){
+        clearAndDisable(R_ORDER);
+        setPill(pillsR.R_2a, null, "右① 2a（待機）");
+        setPill(pillsR.R_minusB, null, "右② −b（待機）");
+        setPill(pillsR.R_D, null, "右③ D（待機）");
+        $("nextBtn").disabled = true;
+        return false;
+      }
+
+      let canProceed = true;
+      for (let i=0; i<R_ORDER.length; i++){
+        const id = R_ORDER[i];
+        const pill = pillsR[id];
+
+        if (!canProceed){
+          clearAndDisable(R_ORDER.slice(i));
+          setPill(pill, null, labelRight(id) + "（待機）");
+          for (let j=i+1; j<R_ORDER.length; j++){
+            setPill(pillsR[R_ORDER[j]], null, labelRight(R_ORDER[j]) + "（待機）");
+          }
+          $("nextBtn").disabled = true;
+          return false;
+        }
+
+        $(id).disabled = false;
+
+        const res = validateOne(id);
+        if (res.state === "empty"){
+          setPill(pill, null, labelRight(id));
+          clearAndDisable(R_ORDER.slice(i+1));
+          for (let j=i+1; j<R_ORDER.length; j++){
+            setPill(pillsR[R_ORDER[j]], null, labelRight(R_ORDER[j]) + "（待機）");
+          }
+          $("nextBtn").disabled = true;
+          return false;
+        }
+        if (res.state === "bad"){
+          setPill(pill, "bad", labelRight(id) + " ×");
+          clearAndDisable(R_ORDER.slice(i+1));
+          for (let j=i+1; j<R_ORDER.length; j++){
+            setPill(pillsR[R_ORDER[j]], null, labelRight(R_ORDER[j]) + "（待機）");
+          }
+          $("nextBtn").disabled = true;
+          return false;
+        }
+
+        setPill(pill, "ok", labelRight(id) + " ○");
+        if (i+1 < R_ORDER.length){
+          $(R_ORDER[i+1]).disabled = false;
+          setPill(pillsR[R_ORDER[i+1]], null, labelRight(R_ORDER[i+1]));
+        }
+      }
+
+      if (!solved){
+        solved = true;
+        score++;
+        $("score").textContent = String(score);
+        showWinOverlay(score);
+      }
+      $("nextBtn").disabled = false;
+      return true;
+    }
+
+    function hardCheck(){
+      const s1 = judgeStep1();
+      if (!s1) return;
+      updateLeftPipeline();
+      updateRightPipeline();
+    }
+
+    // --- events ---
+    ["inA","inB","inC"].forEach(id=>{
+      $(id).addEventListener("input", ()=> judgeStep1());
+    });
+
+    L_ORDER.forEach(id=>{
+      $(id).addEventListener("input", ()=>{
+        if ($("step2Card").classList.contains("lock")) return;
+        updateLeftPipeline();
+      });
+    });
+
+    R_ORDER.forEach(id=>{
+      $(id).addEventListener("input", ()=>{
+        if ($(id).disabled) return;
+        updateRightPipeline();
+      });
+    });
+
+    $("checkBtn").addEventListener("click", hardCheck);
+
+    $("resetBtn").addEventListener("click", ()=>{
+      resetInputs();
+      lock($("step2Card"), true);
+      solved = false;
+    });
+
+    $("nextBtn").addEventListener("click", ()=> newProblem());
+
+    newProblem();
+  </script>
+</body>
+</html>
